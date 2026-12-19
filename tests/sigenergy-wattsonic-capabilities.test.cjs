@@ -37,6 +37,9 @@ async function checkSigenergy() {
   };
   device.setCapabilityValue = async (id, value) => {
     assert.ok(capabilities.has(id), `Invalid Capability: ${id}`);
+    if (id === 'sigendev_running_state_code') {
+      assert.ok(manifest.capabilities[id].values.some((option) => option.id === value), `Invalid running state: ${value}`);
+    }
     values.set(id, value);
   };
   device.log = () => {};
@@ -49,6 +52,7 @@ async function checkSigenergy() {
     firstPoll = device.processResult(result);
   };
   device.homey = {
+    manifest,
     flow: { getActionCard: () => ({ registerRunListener() {} }) },
     setInterval() { assert.ok(firstPoll, 'start interval after initial setup'); },
   };
@@ -62,6 +66,18 @@ async function checkSigenergy() {
   await device.processResult({ ...result, sigen_grid_sensor_active_power: reading(100) });
   assert.deepEqual([...values.values()], [0, 1, 2, 3, 4, 5, 6, 100]);
   assert.equal(values.has('measure_power.consumed'), false, 'skip consumption until all three readings are present');
+
+  const stateCapability = 'sigendev_running_state_code';
+  await device.processResult({ [stateCapability]: reading(7) });
+  assert.equal(values.get(stateCapability), '7');
+  await device.processResult({
+    [stateCapability]: reading(9),
+    sigendev_phase_a_current: reading(20, '-1'),
+  });
+  assert.equal(values.get(stateCapability), '7', 'preserve the last known running state');
+  assert.equal(values.get('measure_current.phase1'), 2, 'continue updating readings after an unknown state');
+  await device.processResult({ [stateCapability]: reading(0) });
+  assert.equal(values.get(stateCapability), '0', 'a known state replaces the previous state');
 }
 
 async function checkWattsonic() {

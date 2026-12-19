@@ -415,12 +415,14 @@ export class Sigenergy extends Homey.Device {
         await this.setCapabilityValue('measure_temperature.battery', temperature);
       }
 
-      if (result['sigendev_running_state_code'] && result['sigendev_running_state_code'].value != 'xxx') {
-        if (this.hasCapability('sigendev_running_state_code') === false) {
-           await this.addCapability('sigendev_running_state_code');
-        }           
-        const state = result['sigendev_running_state_code'].value;
-        await this.setCapabilityValue('sigendev_running_state_code', state);
+      const stateCapability = 'sigendev_running_state_code';
+      const state = String(result[stateCapability]?.value);
+      const stateDefinition = this.homey.manifest.capabilities?.[stateCapability];
+      if (stateDefinition?.values?.some((option: { id: string }) => option.id === state)) {
+        if (!this.hasCapability(stateCapability)) {
+          await this.addCapability(stateCapability);
+        }
+        await this.setCapabilityValue(stateCapability, state);
       }
 
       if (result['sigendev_phase_a_current'] && result['sigendev_phase_a_current'].value != '-1' && result['sigendev_phase_a_current'].value != 'xxx') {
